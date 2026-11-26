@@ -7,6 +7,53 @@
 
 ![](../resources/basics/llm/llm_parallelism.svg)
 
+## Start here (101)
+
+Why split at all? Either the model **does not fit** one GPU, one request is **too slow**, or there are **too many users**.
+
+Think of a restaurant:
+
+| Strategy | Restaurant picture | Splits |
+|---|---|---|
+| **Data (DP)** | Open more identical restaurants | Requests |
+| **Tensor (TP)** | Several cooks chop parts of the same dish and combine after every stage | Each matrix |
+| **Pipeline (PP)** | An assembly line of stations | Layers |
+| **Expert (EP)** | Specialist chefs; each order goes to the ones it needs | MoE experts |
+| **Context / sequence (CP)** | Each cook reads some pages of a very long order | Tokens |
+
+```
+DP:  [full model] [full model] [full model]      router picks one
+
+TP:  layer L: [GPU0: 1/4][GPU1: 1/4][GPU2: 1/4][GPU3: 1/4]  -> all-reduce -> next layer
+
+PP:  [GPU0: layers 1-20] -> [GPU1: 21-40] -> [GPU2: 41-60] -> [GPU3: 61-80]
+
+EP:  token -> router -> expert on GPU2 and GPU5 -> back (all-to-all, twice)
+```
+
+**TP on one matrix multiply (2 GPUs)**
+```
+column split: GPU0 computes the left half of the output, GPU1 the right half  (no talking)
+row split:    each computes a partial sum of the full output                 (all-reduce needed)
+Pairing a column split with a row split gives one all-reduce per pair.
+```
+
+**Pipeline bubble:** with one request and 4 stages, 3 stages wait: 75% idle. Many small batches in flight fill the gaps.
+
+**Ring attention (CP):** GPUs hold different parts of a long sequence and pass K/V pieces round a ring until each has seen all of it.
+
+**How to choose**
+```mermaid
+flowchart TB
+  A{"Fits one GPU with KV room?"} -- yes --> D["Replicate (DP)"]
+  A -- no --> B{"Fits one server?"}
+  B -- yes --> T["TP inside the server, then DP"]
+  B -- no --> C{"MoE model?"}
+  C -- yes --> E["TP inside + EP across"]
+  C -- no --> P["TP inside + PP across"]
+```
+Picture of the hardware links: [GPU architecture](llm_gpu_architecture.md).
+
 ## The strategies
 | Strategy | What is split | Communication | Best for | Watch out |
 |---|---|---|---|---|

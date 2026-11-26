@@ -5,6 +5,32 @@
 > Quality of service is measured by **TTFT** (time to first token), **TPOT/ITL** (time per output token) and **goodput**. Everything else in this section (batching, caching, parallelism, disaggregation, gateways) is a way to trade these off.
 > Next: [Continuous batching](continuous_batching_scheduling.md), [KV cache](kv_cache_prefix_caching.md), [Parallelism](llm_parallelism.md), [Prefill/decode disaggregation](prefill_decode_disaggregation.md).
 
+## Start here (101)
+
+**An LLM only ever does one thing: guess the next token.** To write a sentence, it guesses a token, appends it, and guesses again.
+
+```
+"The sky is"        -> " blue"
+"The sky is blue"   -> " today"
+"The sky is blue today" -> "."  -> <end>
+```
+
+![](../resources/basics/llm/transformer_path.svg)
+
+| Phase | What it is like | What limits it |
+|---|---|---|
+| **Prefill** | Reading the whole question once | Math (compute) |
+| **Decode** | Writing the answer one word at a time | Reading weights from memory (bandwidth) |
+
+**The five stages of a request**
+```mermaid
+flowchart LR
+  A["Ingest (CPU): check, tokenize, queue"] --> B["Prefill (GPU)"] --> C["Decode loop (GPU)"] --> D["Detokenize, stream (CPU)"] --> E["Free KV memory"]
+  C --> C
+```
+
+**Reading order for this section:** [Transformer](llm_transformer_internals.md), [GPU](llm_gpu_architecture.md), [Metrics and roofline](llm_metrics_roofline.md), [Batching](continuous_batching_scheduling.md), [KV cache](kv_cache_prefix_caching.md), [Kernels](llm_attention_kernels.md), [Model optimization](llm_model_optimization.md), [Speculation](speculative_decoding_quantization.md), [Parallelism](llm_parallelism.md), [Disaggregation](prefill_decode_disaggregation.md), [Engines](llm_serving_engines.md), [Platform](llm_serving_platform.md).
+
 ## Request lifecycle
 ```
 prompt ─▶ tokenize ─▶ PREFILL (all prompt tokens in parallel → KV cache + 1st token) ─▶ DECODE loop (1 token/step, reuse KV) ─▶ detokenize ─▶ stream

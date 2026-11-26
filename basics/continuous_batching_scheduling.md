@@ -4,6 +4,42 @@
 > engine, re-forms the batch **every decode step**: finished sequences leave immediately and waiting ones join. Schedulers then juggle **prefill vs decode** work (chunked prefill / stall-free batching), **KV-memory limits** (admit, preempt, swap or recompute),
 > and **priorities/SLOs**. The result is far higher GPU utilization at stable latency. See [LLM inference basics](llm_inference_basics.md), [KV cache](kv_cache_prefix_caching.md), [Prefill/decode disaggregation](prefill_decode_disaggregation.md), [Backpressure](backpressure_load_shedding.md).
 
+## Start here (101)
+
+**Batching** means the GPU serves many requests in the same pass. Reading the weights once for 64 requests costs about the same as for 1.
+
+![](../resources/basics/llm/batching_timeline.svg)
+
+| Style | Rule | Like |
+|---|---|---|
+| **Static** | Fill a fixed batch; wait for all to finish | A tour bus that returns only when the last person is done |
+| **Dynamic** | Start when the batch is full or a timer fires; still waits for all | A shuttle with a departure timer |
+| **Continuous** | After every token step, finished requests leave and new ones join | A ski lift: seats refill all the time |
+
+**One scheduler step**
+```mermaid
+flowchart TB
+  Q["Waiting queue"] --> AD{"Free KV blocks and token budget?"}
+  AD -- yes --> B["Build batch: 1 token per running request + prompt chunks"]
+  AD -- no --> Q
+  B --> F["One forward pass"] --> R["Finished requests leave, free blocks"] --> Q
+```
+
+**Chunked prefill with budget 8** (A and B are decoding; C has a 14-token prompt):
+
+| Step | A | B | C | Tokens used |
+|---|---|---|---|---|
+| 1 | decode 1 | decode 1 | prompt 1-6 | 8 |
+| 2 | decode 1 | decode 1 | prompt 7-12 | 8 |
+| 3 | decode 1 | decode 1 | prompt 13-14, first output | 4 |
+| 4 | decode 1 | decode 1 | decode 1 | 3 |
+
+A and B never stop. C's chunks run in order, because each needs the KV of the ones before.
+
+**Two more ideas**
+- **Ragged batching:** instead of padding every prompt to the longest one, pack tokens end to end and mask requests from each other. One 2,048-token and three 128-token prompts cost 2,432 slots, not 8,192.
+- **Preemption:** when KV memory runs out, pause someone. **Swap** moves their KV to CPU memory; **recompute** drops it and redoes prefill later.
+
 ## Why static batching fails for LLMs
 ```
 Static:      [A████████████][B████][C██████]  ← batch ends when A (longest) ends; B, C slots idle; D waits for next batch

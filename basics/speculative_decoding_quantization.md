@@ -4,6 +4,30 @@
 > with some quality risk. **Speculative decoding** uses a cheap **draft** (a small model, extra heads, or n-gram lookup) to propose several tokens that the large model **verifies in one parallel pass**, accepting a prefix: **same output distribution**, fewer sequential steps.
 > Both help latency (TPOT) most at low-to-moderate batch sizes; gains shrink as batches grow compute-bound. See [LLM inference basics](llm_inference_basics.md), [Batching](continuous_batching_scheduling.md), [KV cache](kv_cache_prefix_caching.md).
 
+## Start here (101)
+
+**Speculative decoding** is autocomplete checked by an expert: a cheap model guesses a few words, the big model checks them all at once.
+
+![](../resources/basics/llm/speculative_decoding.svg)
+
+Why it works: checking 4 tokens is one parallel pass; writing 4 tokens is 4 passes.
+
+**Expected gain.** With acceptance probability a and k guesses, tokens per big-model pass = (1 - a^(k+1)) / (1 - a).
+With a = 0.8 and k = 4: **3.4 tokens**. If the draft model is 10x cheaper than the target, the real speedup is about 3.4 / (1 + 4/10) = **2.4x**.
+
+| Where guesses come from | Idea |
+|---|---|
+| Small draft model | A second, smaller LLM |
+| n-gram / reference | Copy from the prompt or a known document; great for editing |
+| Medusa | Extra small heads that guess positions 2, 3, ... |
+| EAGLE | A light predictor on the big model's internal features |
+| Multi-token prediction | The model was trained to predict several tokens |
+| Lookahead | Guess a window and refine it in parallel until it stops changing |
+
+**Tree drafting:** offer several branches ("on the mat / on the rug / on a bed") and keep the longest path the big model agrees with.
+
+**Quantization in one line:** store numbers with fewer bits so there is less to read. Picture and details: [Model optimization](llm_model_optimization.md).
+
 ## Speculative decoding
 **Idea**: because the large model is idle on compute during a memory-bound step, verifying `k` drafted tokens costs about the same as generating one.
 

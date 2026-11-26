@@ -6,6 +6,30 @@
 
 ![](../resources/basics/llm/llm_serving_platform.svg)
 
+## Start here (101)
+
+The engine is the kitchen. The platform is everything between the customer and the kitchen: the door, the host, the queue, the bill.
+
+```mermaid
+flowchart LR
+  C["Client"] --> G["Gateway: who are you, within limits?"]
+  G --> Q["Queue: priority and fairness"]
+  Q --> R["Router: which replica?"]
+  R --> E1["Engine replica 1"]
+  R --> E2["Engine replica 2"]
+  E1 --> S["Stream tokens back"]
+  M["Autoscaler"] -. adds or removes .-> E2
+```
+
+| Question | Answered by |
+|---|---|
+| May this caller send this? | Gateway (keys, token limits) |
+| Who goes first under load? | Queue |
+| Where is it cheapest to run? | Router (load, cached prefix) |
+| Do we need more GPUs? | Autoscaler (queue wait, latency targets) |
+
+Three habits: limit by **tokens**, reject early, scale ahead of demand because a new GPU replica takes minutes to be ready.
+
 ## Gateway responsibilities
 | Concern | Design notes |
 |---|---|

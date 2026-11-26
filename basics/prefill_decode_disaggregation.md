@@ -8,6 +8,31 @@
 
 ![](../resources/basics/llm/prefill_decode_disaggregation.svg)
 
+## Start here (101)
+
+```mermaid
+sequenceDiagram
+  participant R as Router
+  participant P as Prefill GPU
+  participant D as Decode GPU
+  R->>P: prompt (4,000 tokens)
+  P->>P: one big pass, build KV, first token
+  P->>D: send KV cache
+  P-->>R: first token
+  D->>D: one token per step, many users batched
+  D-->>R: stream tokens
+```
+
+**Is the transfer worth it?** 4,000 tokens x 328 KB = about **1.3 GB** to move.
+
+| Link | Time to move 1.3 GB (best case) |
+|---|---|
+| NVLink, ~450 GB/s one way | ~3 ms |
+| One 400 Gb/s network port, 50 GB/s | ~26 ms |
+| 100 Gb/s network, 12.5 GB/s | ~105 ms |
+
+Compare this with the stalls you remove. Short prompts or slow links: stay colocated and use chunked prefill.
+
 ## Background: what an LLM request does
 1. **Prefill**: all prompt tokens (`N` of them) go through the model in parallel, producing the **KV cache** (per layer, per token: keys and values) and the **first output token**. Arithmetic intensity is high → **compute-bound**, scales ~with prompt length (attention cost grows ~quadratically).
 2. **Decode**: autoregressive loop; each step feeds one new token, **reads the entire model weights + KV cache** from HBM, writes one more KV entry, and samples the next token. Arithmetic intensity is low → **memory-bandwidth-bound**; larger **batches** amortize the weight reads, so decode wants *many concurrent sequences*.

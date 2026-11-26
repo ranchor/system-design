@@ -3,6 +3,25 @@
 > **TL;DR** — Training is **throughput-oriented, synchronous and failure-prone** at thousands of GPUs. Memory per GPU holds weights, gradients, **optimizer state** (Adam ≈ 12+ bytes per parameter in mixed precision) and activations, so we combine **data parallelism** with **sharding** (ZeRO / FSDP), **tensor** and **pipeline parallelism** (3D parallelism), **expert parallelism** for MoE, and **activation checkpointing**.
 > Collective communication (**all-reduce, all-gather, reduce-scatter, all-to-all**) over NVLink/InfiniBand dominates scaling efficiency, and **checkpointing + fault tolerance** determines goodput. Most interview-relevant ideas parallel the serving side: [Parallelism](llm_parallelism.md), [LLM inference basics](llm_inference_basics.md), [Scalability](scalability.md).
 
+## Start here (101)
+
+**Training changes the weights; inference only reads them.**
+
+```mermaid
+flowchart LR
+  B["Batch of text"] --> F["Forward pass: predict next tokens"] --> L["Loss: how wrong?"] --> BK["Backward pass: gradients"] --> AR["All-reduce gradients across GPUs"] --> U["Update weights"] --> B
+```
+
+| | Training | Inference |
+|---|---|---|
+| Work per step | Forward + backward + update | Forward only |
+| Extra memory | Gradients, optimizer state, activations | KV cache |
+| GPUs | Move in lockstep, one failure stalls all | Replicas fail independently |
+
+**Why memory is large:** a 70B model needs about 140 GB for FP16 weights, plus about 2 bytes per parameter of gradients and about 12 of optimizer state with Adam. That is roughly 16 bytes per parameter, over 1 TB, so the state is sharded (ZeRO, FSDP).
+
+**Checkpoint = saved game.** After a crash you reload the last one and redo the work since.
+
 ## Memory and what to shard
 | State | Per-parameter cost (mixed precision, Adam) | Sharding |
 |---|---|---|

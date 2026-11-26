@@ -7,6 +7,23 @@
 
 ![](../resources/basics/llm/disaggregation_spectrum.svg)
 
+## Start here (101)
+
+**Disaggregation means giving two different jobs their own machines.**
+
+```
+Colocated:       [ GPU: reads new prompts AND writes answers ]  they disturb each other
+
+Disaggregated:   [ prompt readers ] --notes (KV cache)--> [ answer writers ]
+```
+A restaurant does the same with a prep kitchen and a serving line: each is sized on its own, but food has to be carried across.
+
+| You gain | You pay |
+|---|---|
+| Right hardware and settings per job | Moving the KV cache over a link |
+| Scale each pool separately | More moving parts and failure cases |
+| No interference | Capacity can sit idle in one pool while the other is full |
+
 ## Why disaggregate
 | Driver | Explanation |
 |---|---|

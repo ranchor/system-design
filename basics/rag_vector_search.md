@@ -4,6 +4,37 @@
 > The distributed-systems core is the **vector index**: exact search doesn't scale, so use **approximate nearest neighbor (ANN)** (HNSW graphs, IVF + product quantization) with sharding, replication, metadata filtering and freshness handling. Quality is a retrieval problem first, generation second.
 > See [Elasticsearch](elasticsearch.md), [Data partitioning](data_partitioning.md), [KV cache & prefix caching](kv_cache_prefix_caching.md), [LLM inference basics](llm_inference_basics.md), [Event sourcing/CDC](event_sourcing_cqrs_cdc.md).
 
+## Start here (101)
+
+**RAG is an open-book exam.** Instead of hoping the model remembers your documents, you look up the relevant pages and paste them into the prompt.
+
+```mermaid
+flowchart LR
+  subgraph Ingest["Beforehand"]
+    D["Documents"] --> CH["Cut into chunks"] --> EM["Embed: text to vector"] --> IX[("Vector index")]
+  end
+  subgraph Ask["At question time"]
+    Q["Question"] --> QE["Embed"] --> S["Find nearest chunks"] --> RR["Rerank"] --> PR["Prompt = question + chunks"] --> L["LLM answer with sources"]
+  end
+  IX --> S
+```
+
+**Embedding:** texts with similar meaning get vectors that point in similar directions.
+```
+"reset my password"      [0.9, 0.1]
+"forgot login details"   [0.8, 0.2]   <- close
+"pizza recipe"           [0.1, 0.9]   <- far
+```
+
+| Index | Picture |
+|---|---|
+| Flat | Compare with every vector |
+| HNSW | A road network: highways first, then local streets |
+| IVF | Go to the right shelf, search only there |
+| PQ | Store a compressed sketch of each vector |
+
+**Link to serving:** RAG makes prompts long, so prefill and TTFT grow. Keep the fixed instructions first so prefix caching works.
+
 ## Pipeline
 ```
 Ingest:  sources → parse → chunk → embed (batch GPU) → upsert (vector + metadata + text) → index

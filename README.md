@@ -89,13 +89,28 @@ _What to reach for. Each page: what it is, when to use it, when not to, scaling 
 - [Geospatial Indexes (S2, H3)](basics/s2_h3.md)
 
 ### 1.12 LLM Inference & Serving
+_Read top to bottom. Each page starts with a plain-words explanation and diagrams._
+
+**Foundations**
 - [LLM Inference Basics](basics/llm_inference_basics.md)
+- [How the Model Works (Transformer)](basics/llm_transformer_internals.md)
+- [GPU Architecture as a Distributed System](basics/llm_gpu_architecture.md)
+- [Metrics, Roofline & Back-of-Envelope](basics/llm_metrics_roofline.md)
+
+**Running it faster**
 - [Continuous Batching & Scheduling](basics/continuous_batching_scheduling.md)
 - [KV Cache, Prefix Caching & Cache-Aware Routing](basics/kv_cache_prefix_caching.md)
-- [Parallelism for Serving (TP/PP/DP/EP/CP)](basics/llm_parallelism.md)
+- [Fast Kernels: FlashAttention, Fusion, CUDA Graphs](basics/llm_attention_kernels.md)
+- [Model Optimization: Quantization, Distillation, Pruning, Attention](basics/llm_model_optimization.md)
 - [Speculative Decoding & Quantization](basics/speculative_decoding_quantization.md)
+
+**Scaling out**
+- [Parallelism for Serving (TP/PP/DP/EP/CP)](basics/llm_parallelism.md)
 - [Disaggregated Serving](basics/disaggregated_serving.md)
 - [Prefill/Decode Disaggregated Serving](basics/prefill_decode_disaggregation.md)
+
+**Production and related**
+- [Serving Engines & Production Operations](basics/llm_serving_engines.md)
 - [LLM Serving Platform: Gateway, Routing, Autoscaling](basics/llm_serving_platform.md)
 - [RAG & Vector Search at Scale](basics/rag_vector_search.md)
 - [Distributed Training Overview](basics/distributed_training.md)

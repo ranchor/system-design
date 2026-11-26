@@ -7,6 +7,37 @@
 
 ![](../resources/basics/llm/kv_cache_tiers.svg)
 
+## Start here (101)
+
+**The KV cache is the model's notes about what it has already read**, so it does not reread everything for each new token.
+
+```
+Step 1: read "The cat"   -> save notes for The, cat
+Step 2: add  "sat"       -> compute notes for sat only; read the older notes
+Step 3: add  "on"        -> compute notes for on only; read the older notes
+```
+For a 70B Llama model: about 328 KB per token. 4,096 tokens is about 1.34 GB for **one** request.
+
+**PagedAttention:** hand out memory in small pages as a request grows, instead of reserving the maximum up front.
+
+![](../resources/basics/llm/paged_kv.svg)
+
+**Prefix caching:** two users with the same opening text share the same pages.
+
+```
+User A: [ system prompt: 2000 tokens ][ question A: 200 ]
+User B: [ system prompt: 2000 tokens ][ question B: 200 ]
+                  computed once              each computed alone
+B's prefill work drops by about 90%
+```
+
+| Way to find a shared prefix | How |
+|---|---|
+| **Block hashes** | Hash each full block together with the hash before it; look the hash up |
+| **Radix tree** | A tree of token sequences; walk it to the longest match |
+
+**Smaller KV:** quantize it (FP16 to FP8 halves it), use fewer KV heads ([Model optimization](llm_model_optimization.md)), or evict tokens that get little attention (can hurt quality).
+
 ## KV cache fundamentals
 - Per token, per layer, store K and V vectors (for each KV head). Size per token ≈ `2 × layers × kv_heads × head_dim × bytes`; total = size per token × tokens in flight. A single long conversation can use GBs.
 - **Why it exists**: without it, each decode step would recompute attention inputs for the entire history (quadratic work). With it, a step computes only the new token's K/V and attends over the cache.
